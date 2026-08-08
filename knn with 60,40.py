@@ -1,110 +1,115 @@
 import numpy as np
-import matplotlib.pyplot as plt
 import pandas as pd
-
-# Importing the dataset
-dataset = pd.read_csv('data1.csv')
-X = dataset.iloc[:, :-1].values
-y = dataset.iloc[:, -1].values
-
+import matplotlib.pyplot as plt
+import seaborn as sns
 
 from sklearn.impute import SimpleImputer
-imputer = SimpleImputer(missing_values=np.nan, strategy='mean')
-imputer.fit(X[:, 1:50])
-X[:, 1:50] = imputer.transform(X[:, 1:50])
-
-
-# Splitting the dataset into the Training set and Test set
+from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.model_selection import train_test_split
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size = 0.4, random_state = 0)
-
-
-# Feature Scaling
-from sklearn.preprocessing import StandardScaler
-sc = StandardScaler()
-X_train = sc.fit_transform(X_train)
-X_test = sc.transform(X_test)
-
-
-# KNeighborsClassifier
+from sklearn.metrics import (
+    confusion_matrix, accuracy_score, precision_score,
+    recall_score, f1_score, classification_report
+)
+from imblearn.over_sampling import SMOTE
 from sklearn.neighbors import KNeighborsClassifier
-k = 3  # Number of neighbors
-knn_classifier = KNeighborsClassifier(n_neighbors=k)
-knn_classifier.fit(X_train, y_train)
 
-# Predicting the Test set results
-y_pred = knn_classifier.predict(X_test)
+# ===============================
+# LOAD DATA
+# ===============================
+dataset = pd.read_csv('data1.csv')
+X = dataset.iloc[:, :-1]
+y = dataset.iloc[:, -1]
 
+# ===============================
+# HANDLE MISSING VALUES
+# ===============================
+imputer = SimpleImputer(strategy='mean')
+X = pd.DataFrame(imputer.fit_transform(X), columns=X.columns)
 
-# Making the Confusion Matrix
-from sklearn.metrics import confusion_matrix, accuracy_score
+# ===============================
+# LABEL ENCODING
+# ===============================
+labelencoder_y = LabelEncoder()
+y = labelencoder_y.fit_transform(y)
+class_names = labelencoder_y.classes_
+
+# ===============================
+# FEATURE SCALING
+# ===============================
+scaler = StandardScaler()
+X = scaler.fit_transform(X)
+
+# ===============================
+# TRAIN/TEST SPLIT (80:20)
+# ===============================
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.4, random_state=0, stratify=y
+)
+
+# ===============================
+# BALANCE TRAINING DATA (SMOTE)
+# ===============================
+sm = SMOTE(random_state=0)
+X_train, y_train = sm.fit_resample(X_train, y_train)
+
+# ===============================
+# K-NEAREST NEIGHBORS CLASSIFIER
+# ===============================
+classifier = KNeighborsClassifier(
+    n_neighbors=5,
+    metric='minkowski',
+    p=2   # Euclidean distance
+)
+classifier.fit(X_train, y_train)
+
+# ===============================
+# PREDICTION
+# ===============================
+y_pred = classifier.predict(X_test)
+
+# ===============================
+# CONFUSION MATRIX
+# ===============================
 cm = confusion_matrix(y_test, y_pred)
-print(cm)
-print("Accuracy :", accuracy_score(y_test, y_pred))
+print("\nConfusion Matrix:\n", cm)
 
+# ===============================
+# OVERALL METRICS
+# ===============================
+acc = accuracy_score(y_test, y_pred)
+prec = precision_score(y_test, y_pred, average='weighted')
+rec = recall_score(y_test, y_pred, average='weighted')
+f1 = f1_score(y_test, y_pred, average='weighted')
 
-from sklearn.metrics import classification_report
-print(classification_report(y_test, y_pred))
+print("\nOverall Accuracy : {:.4f}".format(acc))
+print("Overall Precision : {:.4f}".format(prec))
+print("Overall Recall : {:.4f}".format(rec))
+print("Overall F1 Score : {:.4f}".format(f1))
 
+# ===============================
+# CLASS-WISE METRICS
+# ===============================
+report = classification_report(y_test, y_pred, target_names=class_names, output_dict=True)
+print("\nClass-wise Metrics (Precision, Recall, F1):\n")
+for cls in class_names:
+    print(f"{cls:15} | Precision: {report[cls]['precision']:.4f} | "
+          f"Recall: {report[cls]['recall']:.4f} | "
+          f"F1-Score: {report[cls]['f1-score']:.4f}")
 
-# -------------------------------
-# Correct Manual Metrics
-# -------------------------------
+# ===============================
+# FULL CLASSIFICATION REPORT
+# ===============================
+print("\nDetailed Classification Report:\n")
+print(classification_report(y_test, y_pred, target_names=class_names))
 
-# True Positive (TP)
-tp = np.sum((y_test == 1) & (y_pred == 1))
-
-# True Negative (TN)
-tn = np.sum((y_test == 0) & (y_pred == 0))
-
-# False Positive (FP)  ✅ FIXED
-fp = np.sum((y_test == 0) & (y_pred == 1))
-
-# False Negative (FN)  ✅ FIXED
-fn = np.sum((y_test == 1) & (y_pred == 0))
-
-
-# Sensitivity / Recall
-tpr = tp/(tp+fn)
-
-# Specificity
-tnr = tn/(tn+fp)
-
-# Precision
-ppv = tp/(tp+fp)
-
-# Negative predictive value
-npv = tn/(tn+fn)
-
-# Fall out / False positive rate
-fpr = fp/(fp+tn)
-
-# False negative rate
-fnr = fn/(tp+fn)
-
-# False discovery rate
-fdr = fp/(tp+fp)
-
-# Overall accuracy
-acc = (tp+tn)/(tp+fp+fn+tn)
-
-
-# -------------------------------
-# Printing (All 14 Statements)
-# -------------------------------
-
-print ('\n Confusion matrix for KNN Classifier:\n', confusion_matrix(y_test,  y_pred))
-print('\nTrue Positive : %d'%(tp))
-print('\nTrue Negative : %d'%(tn))
-print('\nFalse Positive : %d'%(fp))
-print('\nFalse Negative : %d'%(fn))
-print('\nSensitivity, hit rate, recall, or true positive rate : %f' %(tpr))
-print('\nSpecificity or true negative rate : %f' %(tnr))
-print('\nPrecision or positive predictive value : %f' %(ppv))
-print('\nNegative predictive value : %f'%(npv))
-print('\nFall out or false positive rate: %f' %(fpr))
-print('\nFalse negative rate : %f' %(fnr))
-print('\nFalse discovery rate : %f' %(fdr))
-print('\nPrecision : %f' %(ppv))      # ✅ FIXED
-print('\nRecall : %f' %(tpr))        # ✅ FIXED
-print('\nOverall accuracy for Classifier : %f' %(acc))
+# ===============================
+# CONFUSION MATRIX HEATMAP
+# ===============================
+plt.figure(figsize=(10,8))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
+            xticklabels=class_names,
+            yticklabels=class_names)
+plt.xlabel('Predicted')
+plt.ylabel('True')
+plt.title('Confusion Matrix - KNN (80:20 Split)')
+plt.show()
