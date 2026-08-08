@@ -55,7 +55,11 @@ X_train, y_train = sm.fit_resample(X_train, y_train)
 # ===============================
 # EXTRA TREES CLASSIFIER
 # ===============================
-classifier = ExtraTreesClassifier(n_estimators=200, random_state=0)
+classifier = ExtraTreesClassifier(
+    n_estimators=200,
+    max_depth=None,
+    random_state=0
+)
 classifier.fit(X_train, y_train)
 
 # ===============================
@@ -70,19 +74,32 @@ cm = confusion_matrix(y_test, y_pred)
 print("\nConfusion Matrix:\n", cm)
 
 # ===============================
-# METRICS
+# OVERALL METRICS
 # ===============================
 acc = accuracy_score(y_test, y_pred)
 prec = precision_score(y_test, y_pred, average='weighted')
 rec = recall_score(y_test, y_pred, average='weighted')
 f1 = f1_score(y_test, y_pred, average='weighted')
 
-print("\nAccuracy : {:.4f}".format(acc))
-print("Precision : {:.4f}".format(prec))
-print("Recall : {:.4f}".format(rec))
-print("F1 Score : {:.4f}".format(f1))
+print("\nOverall Accuracy : {:.4f}".format(acc))
+print("Overall Precision : {:.4f}".format(prec))
+print("Overall Recall : {:.4f}".format(rec))
+print("Overall F1 Score : {:.4f}".format(f1))
 
-print("\nClassification Report:\n")
+# ===============================
+# CLASS-WISE METRICS
+# ===============================
+report = classification_report(y_test, y_pred, target_names=class_names, output_dict=True)
+print("\nClass-wise Metrics (Precision, Recall, F1):\n")
+for cls in class_names:
+    print(f"{cls:15} | Precision: {report[cls]['precision']:.4f} | "
+          f"Recall: {report[cls]['recall']:.4f} | "
+          f"F1-Score: {report[cls]['f1-score']:.4f}")
+
+# ===============================
+# FULL CLASSIFICATION REPORT
+# ===============================
+print("\nDetailed Classification Report:\n")
 print(classification_report(y_test, y_pred, target_names=class_names))
 
 # ===============================
