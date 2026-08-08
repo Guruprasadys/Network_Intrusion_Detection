@@ -1,42 +1,61 @@
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    confusion_matrix, accuracy_score, precision_score,
+    recall_score, f1_score, classification_report
+)
+from imblearn.over_sampling import SMOTE
+from sklearn.ensemble import ExtraTreesClassifier
 
 # ===============================
 # LOAD DATA
 # ===============================
 dataset = pd.read_csv('data1.csv')
-X = dataset.iloc[:, :-1].values
-y = dataset.iloc[:, -1].values
+X = dataset.iloc[:, :-1]
+y = dataset.iloc[:, -1]
 
 # ===============================
 # HANDLE MISSING VALUES
 # ===============================
-from sklearn.impute import SimpleImputer
-imputer = SimpleImputer(missing_values=np.nan, strategy='mean')
-X[:, 1:50] = imputer.fit_transform(X[:, 1:50])
+imputer = SimpleImputer(strategy='mean')
+X = pd.DataFrame(imputer.fit_transform(X), columns=X.columns)
 
 # ===============================
-# SPLIT DATA
+# LABEL ENCODING
 # ===============================
-from sklearn.model_selection import train_test_split
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.4, random_state=0
-)
+labelencoder_y = LabelEncoder()
+y = labelencoder_y.fit_transform(y)
+class_names = labelencoder_y.classes_
 
 # ===============================
 # FEATURE SCALING
 # ===============================
-from sklearn.preprocessing import StandardScaler
-sc = StandardScaler()
-X_train = sc.fit_transform(X_train)
-X_test = sc.transform(X_test)
+scaler = StandardScaler()
+X = scaler.fit_transform(X)
 
 # ===============================
-# EXTREME TREE CLASSIFIER
+# TRAIN/TEST SPLIT (80:20)
 # ===============================
-from sklearn.ensemble import ExtraTreesClassifier
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.4, random_state=0, stratify=y
+)
 
-classifier = ExtraTreesClassifier(n_estimators=100, random_state=0)
+# ===============================
+# BALANCE TRAINING DATA (SMOTE)
+# ===============================
+sm = SMOTE(random_state=0)
+X_train, y_train = sm.fit_resample(X_train, y_train)
+
+# ===============================
+# EXTRA TREES CLASSIFIER
+# ===============================
+classifier = ExtraTreesClassifier(n_estimators=200, random_state=0)
 classifier.fit(X_train, y_train)
 
 # ===============================
@@ -47,54 +66,33 @@ y_pred = classifier.predict(X_test)
 # ===============================
 # CONFUSION MATRIX
 # ===============================
-from sklearn.metrics import confusion_matrix, accuracy_score, classification_report
-
 cm = confusion_matrix(y_test, y_pred)
 print("\nConfusion Matrix:\n", cm)
 
 # ===============================
-# METRICS CALCULATION
+# METRICS
 # ===============================
-tp = np.sum((y_test == 1) & (y_pred == 1))
-tn = np.sum((y_test == 0) & (y_pred == 0))
-fp = np.sum((y_test == 0) & (y_pred == 1))
-fn = np.sum((y_test == 1) & (y_pred == 0))
+acc = accuracy_score(y_test, y_pred)
+prec = precision_score(y_test, y_pred, average='weighted')
+rec = recall_score(y_test, y_pred, average='weighted')
+f1 = f1_score(y_test, y_pred, average='weighted')
 
-# Avoid division by zero
-def safe_div(a, b):
-    return a / b if b != 0 else 0
+print("\nAccuracy : {:.4f}".format(acc))
+print("Precision : {:.4f}".format(prec))
+print("Recall : {:.4f}".format(rec))
+print("F1 Score : {:.4f}".format(f1))
 
-tpr = safe_div(tp, tp + fn)   # Sensitivity / Recall
-tnr = safe_div(tn, tn + fp)   # Specificity
-ppv = safe_div(tp, tp + fp)   # Precision
-npv = safe_div(tn, tn + fn)
-fpr = safe_div(fp, fp + tn)
-fnr = safe_div(fn, tp + fn)
-fdr = safe_div(fp, tp + fp)
-acc = safe_div(tp + tn, tp + tn + fp + fn)
+print("\nClassification Report:\n")
+print(classification_report(y_test, y_pred, target_names=class_names))
 
 # ===============================
-# PRINT ALL METRICS
+# CONFUSION MATRIX HEATMAP
 # ===============================
-print("\nTrue Positive :", tp)
-print("True Negative :", tn)
-print("False Positive :", fp)
-print("False Negative :", fn)
-
-print("\nSensitivity (Recall / TPR) :", tpr)
-print("Specificity (TNR) :", tnr)
-print("Precision (PPV) :", ppv)
-print("Negative Predictive Value (NPV) :", npv)
-print("False Positive Rate (FPR) :", fpr)
-print("False Negative Rate (FNR) :", fnr)
-print("False Discovery Rate (FDR) :", fdr)
-
-print("\nPrecision :", ppv)
-print("Recall :", tpr)
-print("Overall Accuracy for Classifier :", acc)
-
-# ===============================
-# SKLEARN REPORT
-# ===============================
-print("\nClassification Report:\n", classification_report(y_test, y_pred))
-print("\nAccuracy (sklearn):", accuracy_score(y_test, y_pred))
+plt.figure(figsize=(10,8))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
+            xticklabels=class_names,
+            yticklabels=class_names)
+plt.xlabel('Predicted')
+plt.ylabel('True')
+plt.title('Confusion Matrix - Extra Trees (80:20 Split)')
+plt.show()
